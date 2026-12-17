@@ -1,0 +1,84 @@
+CREATE TABLE categorias (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  nombre text NOT NULL UNIQUE
+);
+
+CREATE TABLE proyectos (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  nombre text NOT NULL,
+  activo boolean NOT NULL DEFAULT true,
+  creado_en timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE responsables (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  nombre_completo text NOT NULL,
+  telefono text,
+  correo text,
+  activo boolean NOT NULL DEFAULT true,
+  creado_en timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE proyectos
+  ADD COLUMN IF NOT EXISTS responsable_id bigint REFERENCES responsables(id);
+
+CREATE TABLE herramientas (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  codigo_inventario text NOT NULL UNIQUE,
+  nombre text NOT NULL,
+  categoria_id bigint REFERENCES categorias(id),
+  marca text,
+  modelo text,
+  numero_serie text,
+  fecha_adquisicion date,
+  estado text NOT NULL DEFAULT 'disponible'
+    CHECK (estado IN ('disponible', 'asignada', 'mantenimiento', 'retirada')),
+  proyecto_actual_id bigint REFERENCES proyectos(id),
+  responsable_actual_id bigint REFERENCES responsables(id),
+  notas text,
+  creado_en timestamptz NOT NULL DEFAULT now(),
+  actualizado_en timestamptz NOT NULL DEFAULT now()
+);
+
+ALTER TABLE herramientas
+  ADD COLUMN IF NOT EXISTS fecha_adquisicion date;
+
+CREATE TABLE movimientos (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  herramienta_id bigint NOT NULL REFERENCES herramientas(id),
+  tipo text NOT NULL
+    CHECK (tipo IN ('prestamo', 'devolucion', 'traslado', 'mantenimiento', 'cambio_estado')),
+  proyecto_origen_id bigint REFERENCES proyectos(id),
+  proyecto_destino_id bigint REFERENCES proyectos(id),
+  responsable_origen_id bigint REFERENCES responsables(id),
+  responsable_destino_id bigint REFERENCES responsables(id),
+  notas text,
+  ocurrido_en timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX herramientas_estado_idx
+  ON herramientas(estado);
+
+CREATE INDEX herramientas_proyecto_actual_idx
+  ON herramientas(proyecto_actual_id);
+
+CREATE INDEX herramientas_responsable_actual_idx
+  ON herramientas(responsable_actual_id);
+
+CREATE INDEX movimientos_herramienta_fecha_idx
+  ON movimientos(herramienta_id, ocurrido_en DESC);
+
+CREATE TABLE IF NOT EXISTS fotos_herramientas (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  herramienta_id bigint NOT NULL REFERENCES herramientas(id) ON DELETE CASCADE,
+  archivo text NOT NULL UNIQUE,
+  tipo text NOT NULL DEFAULT 'General',
+  descripcion text NOT NULL DEFAULT '',
+  creado_en timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS fotos_herramienta_fecha_idx
+  ON fotos_herramientas(herramienta_id, creado_en DESC);
+
+ALTER TABLE herramientas
+ADD COLUMN IF NOT EXISTS fecha_adquisicion date;
