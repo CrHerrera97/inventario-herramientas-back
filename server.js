@@ -3,6 +3,8 @@ require('dotenv').config();
 const express = require('express');
 const path = require('path');
 const { Pool } = require('pg');
+const crearRutasAuth = require('./routes/auth');
+const crearMiddlewareAuth = require('./middleware/auth');
 const crearRutasHerramientas = require('./routes/herramientas');
 const crearRutasResponsables = require('./routes/responsables');
 const crearRutasObras = require('./routes/obras');
@@ -25,6 +27,9 @@ app.get('/api/health/db', async (req, res) => {
     res.status(503).json({ database: 'disconnected' });
   }
 });
+
+app.use('/api/auth', crearRutasAuth(pool));
+app.use('/api', crearMiddlewareAuth(pool));
 
 app.use('/api/herramientas', crearRutasHerramientas(pool));
 app.use('/api/movimientos', crearRutasMovimientos(pool));
