@@ -19,7 +19,7 @@ module.exports = (pool) => {
 
     try {
       const result = await pool.query(
-        `SELECT id, usuario, password_hash, rol, activo
+        `SELECT id, usuario, nombre_completo, password_hash, rol, activo
          FROM usuarios
          WHERE LOWER(usuario) = LOWER($1)
          LIMIT 1`,
@@ -39,6 +39,7 @@ module.exports = (pool) => {
         usuario: {
           id: cuenta.id,
           usuario: cuenta.usuario,
+          nombre_completo: cuenta.nombre_completo,
           rol: cuenta.rol,
         },
       });
@@ -57,10 +58,13 @@ module.exports = (pool) => {
       return res.status(403).json({ error: 'Se requiere el rol de administrador.' });
     }
 
-    const { usuario, password } = req.body || {};
+    const { usuario, nombre_completo, password } = req.body || {};
     const rol = req.body?.rol === undefined ? 'usuario' : req.body.rol;
     if (typeof usuario !== 'string' || !/^[a-zA-Z0-9._-]{3,32}$/.test(usuario.trim())) {
       return res.status(400).json({ error: 'usuario debe tener entre 3 y 32 caracteres: letras, números, punto, guion o guion bajo.' });
+    }
+    if (typeof nombre_completo !== 'string' || !nombre_completo.trim()) {
+      return res.status(400).json({ error: 'nombre_completo es obligatorio.' });
     }
     if (typeof password !== 'string' || [...password].length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
       return res.status(400).json({ error: 'password debe tener al menos 8 caracteres y no superar 72 bytes.' });
@@ -72,10 +76,10 @@ module.exports = (pool) => {
     try {
       const passwordHash = await bcrypt.hash(password, 12);
       const result = await pool.query(
-        `INSERT INTO usuarios (usuario, password_hash, rol)
-         VALUES ($1, $2, $3)
-         RETURNING id, usuario, rol, activo, creado_en`,
-        [usuario.trim().toLowerCase(), passwordHash, rol]
+        `INSERT INTO usuarios (usuario, nombre_completo, password_hash, rol)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id, usuario, nombre_completo, rol, activo, creado_en`,
+        [usuario.trim().toLowerCase(), nombre_completo.trim(), passwordHash, rol]
       );
       res.status(201).json({ usuario: result.rows[0] });
     } catch (error) {

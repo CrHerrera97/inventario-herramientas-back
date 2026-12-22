@@ -33,7 +33,7 @@ module.exports = (pool) => {
 
     try {
       const result = await pool.query(
-        'SELECT id, usuario, rol, activo FROM usuarios WHERE id = $1',
+        'SELECT id, usuario, nombre_completo, rol, activo FROM usuarios WHERE id = $1',
         [payload.sub]
       );
       if (!result.rowCount || !result.rows[0].activo) {

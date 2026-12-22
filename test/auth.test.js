@@ -12,6 +12,7 @@ test('username login returns a token and protects user creation', async () => {
     {
       id: '1',
       usuario: 'admin',
+      nombre_completo: 'Administrador Principal',
       password_hash: await bcrypt.hash('admin-password', 4),
       rol: 'administrador',
       activo: true,
@@ -19,6 +20,7 @@ test('username login returns a token and protects user creation', async () => {
     {
       id: '2',
       usuario: 'operador',
+      nombre_completo: 'Usuario Operador',
       password_hash: await bcrypt.hash('operator-password', 4),
       rol: 'usuario',
       activo: true,
@@ -37,6 +39,7 @@ test('username login returns a token and protects user creation', async () => {
           rows: usuario ? [{
             id: usuario.id,
             usuario: usuario.usuario,
+            nombre_completo: usuario.nombre_completo,
             rol: usuario.rol,
             activo: usuario.activo,
           }] : [],
@@ -44,10 +47,11 @@ test('username login returns a token and protects user creation', async () => {
         };
       }
       if (sql.includes('INSERT INTO usuarios')) {
-        const [usuario, password_hash, rol] = values;
+        const [usuario, nombre_completo, password_hash, rol] = values;
         const creado = {
           id: String(usuarios.length + 1),
           usuario,
+          nombre_completo,
           password_hash,
           rol,
           activo: true,
@@ -76,8 +80,16 @@ test('username login returns a token and protects user creation', async () => {
       body: JSON.stringify({ usuario: 'ADMIN', password: 'admin-password' }),
     });
     assert.equal(login.status, 200);
-    const { token } = await login.json();
+    const loginData = await login.json();
+    const { token } = loginData;
     assert.ok(token);
+    assert.equal(loginData.usuario.nombre_completo, 'Administrador Principal');
+
+    const currentUser = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { authorization: `Bearer ${token}` },
+    });
+    assert.equal(currentUser.status, 200);
+    assert.equal((await currentUser.json()).usuario.nombre_completo, 'Administrador Principal');
 
     const privateRoute = await fetch(`${baseUrl}/api/private`, {
       headers: { authorization: `Bearer ${token}` },
@@ -93,10 +105,15 @@ test('username login returns a token and protects user creation', async () => {
         'content-type': 'application/json',
         authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ usuario: 'nuevo_usuario', password: 'new-password' }),
+      body: JSON.stringify({
+        usuario: 'nuevo_usuario',
+        nombre_completo: 'Nuevo Usuario',
+        password: 'new-password',
+      }),
     });
     assert.equal(createdUser.status, 201);
     assert.equal((await createdUser.json()).usuario.usuario, 'nuevo_usuario');
+    assert.equal(usuarios[2].nombre_completo, 'Nuevo Usuario');
     assert.notEqual(usuarios[2].password_hash, 'new-password');
 
     const userLogin = await fetch(`${baseUrl}/api/auth/login`, {
@@ -111,7 +128,11 @@ test('username login returns a token and protects user creation', async () => {
         'content-type': 'application/json',
         authorization: `Bearer ${userToken}`,
       },
-      body: JSON.stringify({ usuario: 'otro_usuario', password: 'another-password' }),
+      body: JSON.stringify({
+        usuario: 'otro_usuario',
+        nombre_completo: 'Otro Usuario',
+        password: 'another-password',
+      }),
     });
     assert.equal(forbiddenCreate.status, 403);
   } finally {
